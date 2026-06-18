@@ -4,5 +4,6 @@
   "version": "0.1.0",
   "main": "index.html",
   "height": 520,
-  "platforms": ["android"]
+  "platforms": ["android"],
+  "display": "tab"
 }

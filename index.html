@@ -86,7 +86,6 @@
       }
 
       .app-table {
-        width: 100%;
         border-collapse: collapse;
         table-layout: fixed;
       }
@@ -132,17 +131,49 @@
       }
 
       .col-action {
-        width: 72px;
+        width: 160px;
         text-align: right;
+        white-space: nowrap;
       }
 
-      .btn-detail {
-        padding: 4px 10px;
-        font-size: 12px;
+      .col-action button {
+        margin-left: 4px;
+      }
+
+      .btn-action {
+        padding: 3px 6px;
+        font-size: 11px;
         color: #007aff;
         background: #f2f2f7;
         border: none;
-        border-radius: 6px;
+        border-radius: 4px;
+        cursor: pointer;
+      }
+
+      .btn-action:hover:not(:disabled) {
+        background: #e5e5ea;
+      }
+
+      .btn-action:disabled {
+        color: #aeaeb2;
+        cursor: not-allowed;
+      }
+
+      .btn-uninstall {
+        color: #ff3b30;
+      }
+
+      .btn-uninstall:hover:not(:disabled) {
+        background: #ffe5e5;
+      }
+
+      .btn-detail {
+        padding: 3px 6px;
+        font-size: 11px;
+        color: #007aff;
+        background: #f2f2f7;
+        border: none;
+        border-radius: 4px;
         cursor: pointer;
       }
 

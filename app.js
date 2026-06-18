@@ -220,6 +220,18 @@ printf '%s' "$label"
       rerender();
     }
   }
+  async function stopApp(deviceId, appId) {
+    await runShell(deviceId, `am force-stop ${shellQuote(appId)}`);
+  }
+  async function startApp(deviceId, appId) {
+    await runShell(deviceId, `monkey -p ${shellQuote(appId)} 1`);
+  }
+  async function uninstallApp(deviceId, appId) {
+    if (!confirm(`\u786E\u5B9A\u5378\u8F7D ${appId}\uFF1F`)) return;
+    await runShell(deviceId, `pm uninstall --user 0 ${shellQuote(appId)}`);
+    allApps = allApps.filter((a) => a.app_id !== appId);
+    rerender();
+  }
   function filterApps(apps, keyword) {
     const q = keyword.trim().toLowerCase();
     if (!q) return apps;
@@ -256,7 +268,7 @@ printf '%s' "$label"
         <tr>
           <th class="col-pkg">\u5305\u540D</th>
           <th class="col-ver">\u7248\u672C</th>
-          <th class="col-action"></th>
+          <th class="col-action">\u64CD\u4F5C</th>
         </tr>
       </thead>
       <tbody>
@@ -267,6 +279,9 @@ printf '%s' "$label"
                 <td class="col-pkg">${escapeHtml(app.app_id)}</td>
                 <td class="col-ver">${escapeHtml(formatVersion(app))}</td>
                 <td class="col-action">
+                  <button class="btn-action" data-start="${escapeHtml(app.app_id)}">\u542F\u52A8</button>
+                  <button class="btn-action" data-stop="${escapeHtml(app.app_id)}">\u505C\u6B62</button>
+                  <button class="btn-action btn-uninstall" data-uninstall="${escapeHtml(app.app_id)}">\u5378\u8F7D</button>
                   <button class="btn-detail" data-detail="${escapeHtml(app.app_id)}" ${app.detailLoading ? "disabled" : ""}>${detailBtnLabel}</button>
                 </td>
               </tr>`
@@ -315,12 +330,38 @@ printf '%s' "$label"
   }
   searchInput.addEventListener("input", rerender);
   refreshBtn.addEventListener("click", loadApps);
-  appListEl.addEventListener("click", (event) => {
+  appListEl.addEventListener("click", async (event) => {
     const target = event.target;
-    const button = target.closest("[data-detail]");
+    const button = target.closest("button");
     if (!button) return;
-    const app_id = button.getAttribute("data-detail");
-    if (app_id) loadAppDetail(app_id);
+    const deviceId = getDeviceId();
+    if (!deviceId) return;
+    const app_id = button.getAttribute("data-stop") ?? button.getAttribute("data-start") ?? button.getAttribute("data-uninstall") ?? button.getAttribute("data-detail");
+    if (!app_id) return;
+    if (button.hasAttribute("data-detail")) {
+      loadAppDetail(app_id);
+      return;
+    }
+    button.disabled = true;
+    try {
+      if (button.hasAttribute("data-stop")) {
+        statusBar.textContent = `\u6B63\u5728\u505C\u6B62 ${app_id}...`;
+        await stopApp(deviceId, app_id);
+        statusBar.textContent = `\u5DF2\u505C\u6B62 ${app_id}`;
+      } else if (button.hasAttribute("data-start")) {
+        statusBar.textContent = `\u6B63\u5728\u542F\u52A8 ${app_id}...`;
+        await startApp(deviceId, app_id);
+        statusBar.textContent = `\u5DF2\u542F\u52A8 ${app_id}`;
+      } else if (button.hasAttribute("data-uninstall")) {
+        statusBar.textContent = `\u6B63\u5728\u5378\u8F7D ${app_id}...`;
+        await uninstallApp(deviceId, app_id);
+        statusBar.textContent = `\u5DF2\u5378\u8F7D ${app_id}`;
+      }
+    } catch (err) {
+      statusBar.textContent = `\u64CD\u4F5C\u5931\u8D25\uFF1A${err instanceof Error ? err.message : String(err)}`;
+    } finally {
+      button.disabled = false;
+    }
   });
   loadApps();
 })();

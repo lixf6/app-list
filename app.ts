@@ -275,6 +275,21 @@ async function loadAppDetail(app_id: string) {
   }
 }
 
+async function stopApp(deviceId: string, appId: string): Promise<void> {
+  await runShell(deviceId, `am force-stop ${shellQuote(appId)}`);
+}
+
+async function startApp(deviceId: string, appId: string): Promise<void> {
+  await runShell(deviceId, `monkey -p ${shellQuote(appId)} 1`);
+}
+
+async function uninstallApp(deviceId: string, appId: string): Promise<void> {
+  if (!confirm(`确定卸载 ${appId}？`)) return;
+  await runShell(deviceId, `pm uninstall --user 0 ${shellQuote(appId)}`);
+  allApps = allApps.filter((a) => a.app_id !== appId);
+  rerender();
+}
+
 function filterApps(apps: AppInfo[], keyword: string): AppInfo[] {
   const q = keyword.trim().toLowerCase();
   if (!q) return apps;
@@ -323,7 +338,7 @@ function renderApps(apps: AppInfo[]) {
         <tr>
           <th class="col-pkg">包名</th>
           <th class="col-ver">版本</th>
-          <th class="col-action"></th>
+          <th class="col-action">操作</th>
         </tr>
       </thead>
       <tbody>
@@ -335,6 +350,9 @@ function renderApps(apps: AppInfo[]) {
                 <td class="col-pkg">${escapeHtml(app.app_id)}</td>
                 <td class="col-ver">${escapeHtml(formatVersion(app))}</td>
                 <td class="col-action">
+                  <button class="btn-action" data-start="${escapeHtml(app.app_id)}">启动</button>
+                  <button class="btn-action" data-stop="${escapeHtml(app.app_id)}">停止</button>
+                  <button class="btn-action btn-uninstall" data-uninstall="${escapeHtml(app.app_id)}">卸载</button>
                   <button class="btn-detail" data-detail="${escapeHtml(app.app_id)}" ${app.detailLoading ? 'disabled' : ''}>${detailBtnLabel}</button>
                 </td>
               </tr>`,
@@ -397,12 +415,46 @@ searchInput.addEventListener('input', rerender);
 
 refreshBtn.addEventListener('click', loadApps);
 
-appListEl.addEventListener('click', (event) => {
+appListEl.addEventListener('click', async (event) => {
   const target = event.target as HTMLElement;
-  const button = target.closest('[data-detail]') as HTMLElement | null;
+  const button = target.closest('button') as HTMLElement | null;
   if (!button) return;
-  const app_id = button.getAttribute('data-detail');
-  if (app_id) loadAppDetail(app_id);
+
+  const deviceId = getDeviceId();
+  if (!deviceId) return;
+
+  const app_id =
+    button.getAttribute('data-stop') ??
+    button.getAttribute('data-start') ??
+    button.getAttribute('data-uninstall') ??
+    button.getAttribute('data-detail');
+  if (!app_id) return;
+
+  if (button.hasAttribute('data-detail')) {
+    loadAppDetail(app_id);
+    return;
+  }
+
+  button.disabled = true;
+  try {
+    if (button.hasAttribute('data-stop')) {
+      statusBar.textContent = `正在停止 ${app_id}...`;
+      await stopApp(deviceId, app_id);
+      statusBar.textContent = `已停止 ${app_id}`;
+    } else if (button.hasAttribute('data-start')) {
+      statusBar.textContent = `正在启动 ${app_id}...`;
+      await startApp(deviceId, app_id);
+      statusBar.textContent = `已启动 ${app_id}`;
+    } else if (button.hasAttribute('data-uninstall')) {
+      statusBar.textContent = `正在卸载 ${app_id}...`;
+      await uninstallApp(deviceId, app_id);
+      statusBar.textContent = `已卸载 ${app_id}`;
+    }
+  } catch (err) {
+    statusBar.textContent = `操作失败：${err instanceof Error ? err.message : String(err)}`;
+  } finally {
+    button.disabled = false;
+  }
 });
 
 loadApps();
